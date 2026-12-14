@@ -35,29 +35,14 @@ class PlanPlazo(models.Model):
 
 
 class Cliente(models.Model):
-    """Información adicional del usuario con rol de cliente."""
-    usuario = models.OneToOneField(
-        User,
-        on_delete=models.CASCADE,
-        related_name='perfil_cliente',
-        verbose_name="Cuenta de usuario"
-    )
+    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name='perfil_cliente')
     telefono = models.CharField(max_length=15, verbose_name="Teléfono")
-    direccion = models.TextField(verbose_name="Dirección completa")
-    identificacion = models.CharField(
-        max_length=20,
-        unique=True,
-        verbose_name="CURP / INE"
-    )
-    fecha_registro = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de registro")
-
-    class Meta:
-        verbose_name = "Cliente"
-        verbose_name_plural = "Clientes"
+    identificacion = models.CharField(max_length=18, blank=True, null=True, verbose_name="Clave de Elector (INE)")
+    direccion = models.TextField(blank=True, null=True, verbose_name="Dirección completa")
+    fecha_registro = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        nombre = self.usuario.get_full_name() or self.usuario.username
-        return f"{nombre} - {self.identificacion}"
+        return f"{self.usuario.get_full_name() or self.usuario.username}"
 
 
 class Prestamo(models.Model):

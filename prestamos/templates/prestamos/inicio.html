@@ -1,0 +1,28 @@
+{% extends 'prestamos/base.html' %}
+{% block content %}
+<div class="text-center py-4">
+    <h1 class="display-5 fw-bold text-primary">Bienvenido a CrediWeb</h1>
+    <p class="lead text-muted">Solicita tu préstamo personal con pagos semanales fijos y aprobación rápida.</p>
+    <div class="d-flex justify-content-center gap-2 mt-3">
+        <a href="{% url 'registro' %}" class="btn btn-primary btn-lg">Crear cuenta</a>
+        <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg">Ya tengo cuenta</a>
+    </div>
+</div>
+
+<h3 class="mt-4 mb-3 text-center">Planes Disponibles</h3>
+<div class="row g-4">
+    {% for plan in planes %}
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0 text-center">
+            <div class="card-body">
+                <h4 class="card-title text-primary">{{ plan.semanas }} Semanas</h4>
+                <p class="display-6 fw-bold my-3">{{ plan.tasa_interes }}%</p>
+                <p class="text-muted">Tasa de interés fija total sobre el plazo seleccionado.</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <p class="text-center text-muted">Aún no hay planes configurados.</p>
+    {% endfor %}
+</div>
+{% endblock %}

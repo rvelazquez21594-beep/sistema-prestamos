@@ -1,3 +1,72 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from .models import PlanPlazo, Prestamo
+from .forms import RegistroClienteForm, SolicitudPrestamoForm
 
-# Create your views here.
+
+def inicio(request):
+    planes = PlanPlazo.objects.filter(activo=True)
+    if request.user.is_authenticated and hasattr(request.user, 'perfil_cliente'):
+        return redirect('panel_cliente')
+    return render(request, 'prestamos/inicio.html', {'planes': planes})
+
+
+def registro(request):
+    if request.method == 'POST':
+        form = RegistroClienteForm(request.POST)
+        if form.is_valid():
+            usuario = form.save()
+            login(request, usuario)
+            messages.success(request, "¡Cuenta creada con éxito! Bienvenido a CrediWeb.")
+            return redirect('panel_cliente')
+    else:
+        form = RegistroClienteForm()
+    return render(request, 'prestamos/registro.html', {'form': form})
+
+
+@login_required
+def panel_cliente(request):
+    if not hasattr(request.user, 'perfil_cliente'):
+        messages.warning(request, "Tu usuario es administrativo y no tiene perfil de cliente.")
+        return redirect('/admin/')
+
+    cliente = request.user.perfil_cliente
+    prestamo_actual = Prestamo.objects.filter(
+        cliente=cliente,
+        estado__in=['PENDIENTE', 'ACTIVO']
+    ).first()
+    historial = Prestamo.objects.filter(
+        cliente=cliente,
+        estado__in=['LIQUIDADO', 'RECHAZADO']
+    )
+
+    if request.method == 'POST':
+        if prestamo_actual:
+            messages.error(request, "Ya tienes un préstamo activo o pendiente de aprobación.")
+            return redirect('panel_cliente')
+
+        form = SolicitudPrestamoForm(request.POST)
+        if form.is_valid():
+            cliente.identificacion = form.cleaned_data['identificacion']
+            cliente.direccion = form.cleaned_data['direccion']
+            cliente.save()
+
+            prestamo = form.save(commit=False)
+            prestamo.cliente = cliente
+            prestamo.save()
+            messages.success(request, "Solicitud enviada correctamente. En espera de aprobación.")
+            return redirect('panel_cliente')
+    else:
+        form = SolicitudPrestamoForm(initial={
+            'identificacion': cliente.identificacion,
+            'direccion': cliente.direccion,
+        })
+
+    return render(request, 'prestamos/panel_cliente.html', {
+        'cliente': cliente,
+        'prestamo_actual': prestamo_actual,
+        'historial': historial,
+        'form': form,
+    })

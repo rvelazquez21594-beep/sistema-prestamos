@@ -1,0 +1,58 @@
+{% extends 'prestamos/base.html' %}
+{% block content %}
+<h2 class="mb-4">Panel de {{ cliente.usuario.get_full_name|default:cliente.usuario.username }}</h2>
+
+{% if prestamo_actual %}
+<div class="card shadow-sm mb-4 border-primary">
+    <div class="card-header bg-primary text-white d-flex justify-content-between">
+        <span>Préstamo #{{ prestamo_actual.id }}</span>
+        <span class="badge bg-light text-dark">{{ prestamo_actual.get_estado_display }}</span>
+    </div>
+    <div class="card-body">
+        <div class="row text-center">
+            <div class="col-md-3"><strong>Solicitado:</strong><br>${{ prestamo_actual.monto_solicitado }}</div>
+            <div class="col-md-3"><strong>Total a pagar ({{ prestamo_actual.tasa_aplicada }}%):</strong><br>${{ prestamo_actual.monto_total }}</div>
+            <div class="col-md-3"><strong>Pago semanal ({{ prestamo_actual.semanas_pactadas }} sem):</strong><br>${{ prestamo_actual.pago_semanal }}</div>
+            <div class="col-md-3"><strong>Saldo pendiente:</strong><br><span class="text-danger fw-bold">${{ prestamo_actual.saldo_pendiente }}</span></div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <h4 class="mb-3">Solicitar Nuevo Préstamo</h4>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit" class="btn btn-primary">Enviar Solicitud</button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% if historial %}
+<h4 class="mt-4">Historial de Préstamos</h4>
+<table class="table table-bordered bg-white">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Monto</th>
+            <th>Plazo</th>
+            <th>Total</th>
+            <th>Estado</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in historial %}
+        <tr>
+            <td>{{ p.id }}</td>
+            <td>${{ p.monto_solicitado }}</td>
+            <td>{{ p.semanas_pactadas }} semanas</td>
+            <td>${{ p.monto_total }}</td>
+            <td>{{ p.get_estado_display }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}
