@@ -121,3 +121,11 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+# Configuración de notificaciones SMS (False = imprime el SMS en consola para pruebas gratis)
+SMS_ENVIAR_REAL = False
+TWILIO_ACCOUNT_SID = 'ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+TWILIO_AUTH_TOKEN = 'tu_auth_token_de_twilio'
+TWILIO_PHONE_NUMBER = '+15551234567'  # Número asignado por Twilio
+LOGIN_URL = 'login'
+LOGIN_REDIRECT_URL = 'panel_cliente'
+LOGOUT_REDIRECT_URL = 'inicio'

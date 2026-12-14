@@ -2,7 +2,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from .models import PlanPlazo, Prestamo
+from .models import PlanPlazo, Prestamo, Pago
 from .forms import RegistroClienteForm, SolicitudPrestamoForm
 
 
@@ -42,6 +42,16 @@ def panel_cliente(request):
         estado__in=['LIQUIDADO', 'RECHAZADO']
     )
 
+    pagos_actuales = []
+    monto_pagado = 0
+    porcentaje_progreso = 0
+
+    if prestamo_actual:
+        pagos_actuales = Pago.objects.filter(prestamo=prestamo_actual).order_by('numero_semana')
+        monto_pagado = prestamo_actual.monto_total - prestamo_actual.saldo_pendiente
+        if prestamo_actual.monto_total > 0:
+            porcentaje_progreso = int((monto_pagado / prestamo_actual.monto_total) * 100)
+
     if request.method == 'POST':
         if prestamo_actual:
             messages.error(request, "Ya tienes un préstamo activo o pendiente de aprobación.")
@@ -67,6 +77,9 @@ def panel_cliente(request):
     return render(request, 'prestamos/panel_cliente.html', {
         'cliente': cliente,
         'prestamo_actual': prestamo_actual,
+        'pagos_actuales': pagos_actuales,
+        'monto_pagado': monto_pagado,
+        'porcentaje_progreso': porcentaje_progreso,
         'historial': historial,
         'form': form,
     })
