@@ -116,6 +116,43 @@
 </div>
 
 {% else %}
+
+    {% if ultimo_rechazo %}
+    <div class="alert alert-danger shadow-sm" role="alert">
+        <strong>Tu solicitud #{{ ultimo_rechazo.id }} fue rechazada.</strong>
+        Puedes corregir tus datos y enviar una nueva solicitud a continuación.
+    </div>
+
+    <div class="card shadow-sm mb-4 border-danger">
+        <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+            <span class="fw-bold">Solicitud #{{ ultimo_rechazo.id }}</span>
+            <span class="badge bg-light text-danger">{{ ultimo_rechazo.get_estado_display }}</span>
+        </div>
+        <div class="card-body">
+            <div class="row text-center mb-3">
+                <div class="col-md-4 mb-2">
+                    <small class="text-muted d-block">Monto solicitado</small>
+                    <span class="fs-5 fw-semibold">${{ ultimo_rechazo.monto_solicitado }}</span>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <small class="text-muted d-block">Plazo elegido</small>
+                    <span class="fs-5 fw-semibold">{{ ultimo_rechazo.semanas_pactadas }} semanas</span>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <small class="text-muted d-block">Total estimado</small>
+                    <span class="fs-5 fw-semibold">${{ ultimo_rechazo.monto_total }}</span>
+                </div>
+            </div>
+            <div class="bg-danger-subtle border border-danger rounded p-3">
+                <small class="text-danger fw-bold d-block mb-1">Razón del rechazo:</small>
+                <span class="text-dark">
+                    {{ ultimo_rechazo.motivo_rechazo|default:"No se especificó un motivo detallado. Revisa que tu INE sea legible y tus datos sean correctos." }}
+                </span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
 <div class="card shadow-sm mb-4">
     <div class="card-body p-4">
         <h4 class="mb-3">Solicitar Nuevo Préstamo</h4>
@@ -132,7 +169,7 @@
 {% if historial %}
 <h4 class="mt-4">Historial de Préstamos Anteriores</h4>
 <div class="table-responsive">
-    <table class="table table-bordered bg-white">
+    <table class="table table-bordered bg-white align-middle">
         <thead>
             <tr>
                 <th>#</th>
@@ -141,17 +178,25 @@
                 <th>Motivo</th>
                 <th>Total</th>
                 <th>Estado</th>
+                <th>Observaciones</th>
             </tr>
         </thead>
         <tbody>
             {% for p in historial %}
-            <tr>
+            <tr class="{% if p.estado == 'RECHAZADO' %}table-danger{% endif %}">
                 <td>{{ p.id }}</td>
                 <td>${{ p.monto_solicitado }}</td>
                 <td>{{ p.semanas_pactadas }} semanas</td>
                 <td>{{ p.motivo|truncatechars:40 }}</td>
                 <td>${{ p.monto_total }}</td>
-                <td>{{ p.get_estado_display }}</td>
+                <td>
+                    {% if p.estado == 'RECHAZADO' %}
+                        <span class="badge bg-danger">{{ p.get_estado_display }}</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ p.get_estado_display }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ p.motivo_rechazo|default:"-" }}</td>
             </tr>
             {% endfor %}
         </tbody>

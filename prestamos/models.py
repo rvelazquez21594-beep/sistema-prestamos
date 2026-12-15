@@ -105,6 +105,12 @@ class Prestamo(models.Model):
         default='PENDIENTE',
         verbose_name="Estado del préstamo"
     )
+    motivo_rechazo = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Si rechazas la solicitud, escribe aquí la razón para que el cliente la vea en su portal.",
+        verbose_name="Motivo de rechazo (opcional)"
+    )
     fecha_solicitud = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de solicitud")
     fecha_aprobacion = models.DateTimeField(null=True, blank=True, verbose_name="Fecha de aprobación")
 

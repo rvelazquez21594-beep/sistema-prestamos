@@ -50,6 +50,10 @@ def panel_cliente(request):
         estado__in=['LIQUIDADO', 'RECHAZADO']
     )
 
+    # Verifica si la solicitud más reciente del cliente fue rechazada
+    ultimo_prestamo = Prestamo.objects.filter(cliente=cliente).first()
+    ultimo_rechazo = ultimo_prestamo if (not prestamo_actual and ultimo_prestamo and ultimo_prestamo.estado == 'RECHAZADO') else None
+
     pagos_actuales = []
     monto_pagado = 0
     porcentaje_progreso = 0
@@ -93,6 +97,7 @@ def panel_cliente(request):
     return render(request, 'prestamos/panel_cliente.html', {
         'cliente': cliente,
         'prestamo_actual': prestamo_actual,
+        'ultimo_rechazo': ultimo_rechazo,
         'pagos_actuales': pagos_actuales,
         'monto_pagado': monto_pagado,
         'porcentaje_progreso': porcentaje_progreso,
