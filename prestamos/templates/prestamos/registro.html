@@ -1,15 +1,27 @@
 {% extends 'prestamos/base.html' %}
+{% block title %}Crear Cuenta | CrediWeb{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-body p-4">
-                <h3 class="mb-3 text-center">Registro de Cliente</h3>
+    <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-3 p-sm-4">
+                <h3 class="mb-3 text-center fw-bold">Registro de Cliente</h3>
+                <p class="text-muted text-center small mb-4">Crea tu cuenta para solicitar tu préstamo en línea.</p>
                 <form method="post">
                     {% csrf_token %}
+                    {% if monto_sim %}
+                        <input type="hidden" name="monto_sim" value="{{ monto_sim }}">
+                    {% endif %}
+                    {% if plan_sim %}
+                        <input type="hidden" name="plan_sim" value="{{ plan_sim }}">
+                    {% endif %}
+
                     {{ form.as_p }}
-                    <button type="submit" class="btn btn-success w-100 mt-2">Registrarme</button>
+                    <button type="submit" class="btn btn-success w-100 btn-lg mt-2">Registrarme</button>
                 </form>
+                <p class="text-center mt-3 mb-0 small">
+                    ¿Ya tienes cuenta? <a href="{% url 'login' %}" class="fw-semibold">Inicia sesión aquí</a>
+                </p>
             </div>
         </div>
     </div>
