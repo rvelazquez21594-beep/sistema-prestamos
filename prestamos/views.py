@@ -1,106 +1,87 @@
+from decimal import Decimal
 from django.shortcuts import render, redirect
+from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from .models import PlanPlazo, Prestamo, Pago
+from .models import PlanPlazo, Cliente, Prestamo
 from .forms import RegistroClienteForm, SolicitudPrestamoForm
 
 
 def inicio(request):
-    planes = PlanPlazo.objects.filter(activo=True)
-    return render(request, 'prestamos/inicio.html', {'planes': planes})
+    """Página principal con simulador interactivo de préstamos."""
+    planes = PlanPlazo.objects.filter(activo=True).order_by('semanas')
+    return render(request, 'prestamos/inicio.html', {
+        'planes': planes,
+    })
 
 
 def registro(request):
-    monto_sim = request.GET.get('monto') or request.POST.get('monto_sim', '')
-    plan_sim = request.GET.get('plan') or request.POST.get('plan_sim', '')
+    """Registro de nuevos clientes con inicio de sesión automático hacia panel_cliente."""
+    if request.user.is_authenticated:
+        if request.user.is_staff or request.user.is_superuser:
+            return redirect('/admin/')
+        return redirect('panel_cliente')
 
     if request.method == 'POST':
         form = RegistroClienteForm(request.POST)
         if form.is_valid():
             usuario = form.save()
             login(request, usuario)
-            messages.success(request, "¡Cuenta creada con éxito! Bienvenido a CrediWeb.")
-            if monto_sim and plan_sim:
-                return redirect(f"/mi-cuenta/?monto={monto_sim}&plan={plan_sim}")
+            messages.success(request, f"¡Bienvenido a CrediWeb, {usuario.first_name}! Tu cuenta ha sido creada.")
             return redirect('panel_cliente')
     else:
         form = RegistroClienteForm()
 
     return render(request, 'prestamos/registro.html', {
         'form': form,
-        'monto_sim': monto_sim,
-        'plan_sim': plan_sim,
     })
 
 
 @login_required
 def panel_cliente(request):
-    if not hasattr(request.user, 'perfil_cliente'):
-        messages.warning(request, "Tu usuario es administrativo y no tiene perfil de cliente.")
+    """Panel del cliente: solicitud de préstamo (sin clave de elector) y estado de cuenta."""
+    # Si es administrador o staff, redirige al panel administrativo
+    if request.user.is_staff or request.user.is_superuser:
         return redirect('/admin/')
 
-    cliente = request.user.perfil_cliente
-    prestamo_actual = Prestamo.objects.filter(
-        cliente=cliente,
-        estado__in=['PENDIENTE', 'ACTIVO']
-    ).first()
-    historial = Prestamo.objects.filter(
-        cliente=cliente,
-        estado__in=['LIQUIDADO', 'RECHAZADO']
+    # Obtiene o crea el perfil de Cliente vinculado al usuario
+    cliente, _ = Cliente.objects.get_or_create(
+        usuario=request.user,
+        defaults={'telefono': ''}
     )
 
-    # Verifica si la solicitud más reciente del cliente fue rechazada
-    ultimo_prestamo = Prestamo.objects.filter(cliente=cliente).first()
-    ultimo_rechazo = ultimo_prestamo if (not prestamo_actual and ultimo_prestamo and ultimo_prestamo.estado == 'RECHAZADO') else None
-
-    pagos_actuales = []
-    monto_pagado = 0
-    porcentaje_progreso = 0
-
-    if prestamo_actual:
-        pagos_actuales = Pago.objects.filter(prestamo=prestamo_actual)
-        monto_pagado = prestamo_actual.monto_total - prestamo_actual.saldo_pendiente
-        if prestamo_actual.monto_total > 0:
-            porcentaje_progreso = int((monto_pagado / prestamo_actual.monto_total) * 100)
+    prestamo_actual = cliente.prestamos.filter(estado__in=['PENDIENTE', 'ACTIVO']).first()
+    historial_prestamos = cliente.prestamos.exclude(
+        pk=prestamo_actual.pk if prestamo_actual else None
+    )
+    pagos = prestamo_actual.pagos.all() if prestamo_actual else []
 
     if request.method == 'POST':
         if prestamo_actual:
-            messages.error(request, "Ya tienes un préstamo activo o pendiente de aprobación.")
+            messages.warning(request, "Ya tienes una solicitud pendiente o un préstamo activo en curso.")
             return redirect('panel_cliente')
 
         form = SolicitudPrestamoForm(request.POST, request.FILES)
         if form.is_valid():
-            cliente.identificacion = form.cleaned_data['identificacion']
             cliente.direccion = form.cleaned_data['direccion']
             cliente.save()
 
             prestamo = form.save(commit=False)
             prestamo.cliente = cliente
             prestamo.save()
-            messages.success(request, "¡Solicitud enviada correctamente! Quedó registrada en estado Pendiente.")
+
+            messages.success(
+                request,
+                "¡Tu solicitud de préstamo fue enviada con éxito! Un asesor revisará tu INE y te responderá pronto."
+            )
             return redirect('panel_cliente')
     else:
-        datos_iniciales = {
-            'identificacion': cliente.identificacion,
-            'direccion': cliente.direccion,
-        }
-        monto_get = request.GET.get('monto')
-        plan_get = request.GET.get('plan')
-        if monto_get:
-            datos_iniciales['monto_solicitado'] = monto_get
-        if plan_get:
-            datos_iniciales['plan'] = plan_get
-
-        form = SolicitudPrestamoForm(initial=datos_iniciales)
+        form = SolicitudPrestamoForm(initial={'direccion': cliente.direccion or ''})
 
     return render(request, 'prestamos/panel_cliente.html', {
         'cliente': cliente,
         'prestamo_actual': prestamo_actual,
-        'ultimo_rechazo': ultimo_rechazo,
-        'pagos_actuales': pagos_actuales,
-        'monto_pagado': monto_pagado,
-        'porcentaje_progreso': porcentaje_progreso,
-        'historial': historial,
+        'historial_prestamos': historial_prestamos,
+        'pagos': pagos,
         'form': form,
     })

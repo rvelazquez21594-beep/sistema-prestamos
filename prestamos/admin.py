@@ -72,13 +72,29 @@ class PrestamoAdmin(admin.ModelAdmin):
     list_filter = ('estado', 'semanas_pactadas', 'fecha_solicitud')
     search_fields = ('cliente__usuario__first_name', 'cliente__usuario__last_name', 'cliente__usuario__email')
     readonly_fields = (
+        'vista_previa_ine',
         'tasa_aplicada',
         'semanas_pactadas',
         'monto_total',
         'pago_semanal',
         'saldo_pendiente',
         'fecha_solicitud',
+    )
+    fields = (
+        'cliente',
+        'plan',
+        'monto_solicitado',
+        'motivo',
         'vista_previa_ine',
+        'estado',
+        'motivo_rechazo',
+        'fecha_aprobacion',
+        'semanas_pactadas',
+        'tasa_aplicada',
+        'monto_total',
+        'pago_semanal',
+        'saldo_pendiente',
+        'fecha_solicitud',
     )
     inlines = [PagoInline]
     actions = ['aprobar_prestamos', 'rechazar_prestamos']
@@ -89,7 +105,7 @@ class PrestamoAdmin(admin.ModelAdmin):
             return format_html('<a href="{}" target="_blank">Ver INE</a>', obj.archivo_ine.url)
         return "Sin archivo"
 
-    @admin.display(description='Vista previa del documento INE')
+    @admin.display(description='Identificación oficial (INE)')
     def vista_previa_ine(self, obj):
         if not obj.archivo_ine:
             return "El cliente no adjuntó archivo."
