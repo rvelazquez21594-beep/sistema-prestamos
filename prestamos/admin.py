@@ -4,6 +4,12 @@ from django.utils.html import format_html
 from .models import PlanPlazo, Cliente, Prestamo, Pago
 
 
+class PagoInline(admin.TabularInline):
+    model = Pago
+    extra = 1
+    readonly_fields = ('fecha_pago',)
+
+
 @admin.register(PlanPlazo)
 class PlanPlazoAdmin(admin.ModelAdmin):
     list_display = ('semanas', 'tasa_interes', 'activo')
@@ -12,37 +18,15 @@ class PlanPlazoAdmin(admin.ModelAdmin):
 
 @admin.register(Cliente)
 class ClienteAdmin(admin.ModelAdmin):
-    list_display = (
-        'nombre_completo',
-        'correo_electronico',
-        'telefono',
-        'identificacion',
-        'estado_crediticio',
-        'fecha_registro',
-    )
-    search_fields = (
-        'usuario__first_name',
-        'usuario__last_name',
-        'usuario__email',
-        'telefono',
-        'identificacion',
-    )
+    list_display = ('usuario', 'telefono', 'estado_crediticio', 'fecha_registro')
+    search_fields = ('usuario__first_name', 'usuario__last_name', 'usuario__email', 'telefono')
     list_filter = ('fecha_registro',)
     readonly_fields = ('fecha_registro',)
-
-    @admin.display(description='Nombre completo', ordering='usuario__first_name')
-    def nombre_completo(self, obj):
-        return obj.usuario.get_full_name() or obj.usuario.username
-
-    @admin.display(description='Correo electrónico', ordering='usuario__email')
-    def correo_electronico(self, obj):
-        return obj.usuario.email
 
     @admin.display(description='Estado del cliente')
     def estado_crediticio(self, obj):
         prestamo_activo = obj.prestamos.filter(estado='ACTIVO').first()
         if prestamo_activo:
-            # Calcula semanas esperadas desde la fecha de aprobación
             fecha_base = prestamo_activo.fecha_aprobacion or prestamo_activo.fecha_solicitud
             dias_transcurridos = (timezone.now() - fecha_base).days
             semanas_esperadas = min(prestamo_activo.semanas_pactadas, max(0, dias_transcurridos // 7))
@@ -86,38 +70,18 @@ class PrestamoAdmin(admin.ModelAdmin):
         'fecha_solicitud',
     )
     list_filter = ('estado', 'semanas_pactadas', 'fecha_solicitud')
-    search_fields = (
-        'cliente__usuario__first_name',
-        'cliente__usuario__last_name',
-        'cliente__usuario__email',
-        'cliente__identificacion',
-    )
+    search_fields = ('cliente__usuario__first_name', 'cliente__usuario__last_name', 'cliente__usuario__email')
     readonly_fields = (
-        'semanas_pactadas',
         'tasa_aplicada',
+        'semanas_pactadas',
         'monto_total',
         'pago_semanal',
         'saldo_pendiente',
         'fecha_solicitud',
         'vista_previa_ine',
     )
-    fields = (
-        'cliente',
-        'plan',
-        'monto_solicitado',
-        'motivo',
-        'archivo_ine',
-        'vista_previa_ine',
-        'estado',
-        'motivo_rechazo',
-        'fecha_aprobacion',
-        'semanas_pactadas',
-        'tasa_aplicada',
-        'monto_total',
-        'pago_semanal',
-        'saldo_pendiente',
-        'fecha_solicitud',
-    )
+    inlines = [PagoInline]
+    actions = ['aprobar_prestamos', 'rechazar_prestamos']
 
     @admin.display(description='INE')
     def ver_ine_link(self, obj):
@@ -139,10 +103,17 @@ class PrestamoAdmin(admin.ModelAdmin):
         )
 
     def save_model(self, request, obj, form, change):
-        # Registra automáticamente la fecha de aprobación si pasa a ACTIVO sin fecha
         if obj.estado == 'ACTIVO' and not obj.fecha_aprobacion:
             obj.fecha_aprobacion = timezone.now()
         super().save_model(request, obj, form, change)
+
+    @admin.action(description="Aprobar préstamos seleccionados (cambiar a Activo)")
+    def aprobar_prestamos(self, request, queryset):
+        queryset.filter(estado='PENDIENTE').update(estado='ACTIVO', fecha_aprobacion=timezone.now())
+
+    @admin.action(description="Rechazar préstamos seleccionados")
+    def rechazar_prestamos(self, request, queryset):
+        queryset.filter(estado='PENDIENTE').update(estado='RECHAZADO')
 
 
 @admin.register(Pago)

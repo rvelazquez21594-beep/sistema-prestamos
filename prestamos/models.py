@@ -6,7 +6,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator, FileExt
 
 
 class PlanPlazo(models.Model):
-    """Configuración de plazos (32, 42 y 52 semanas) y su tasa de interés fija."""
+    """Configuración de plazos (32, 42 y 52 semanas) y su tasa de interés."""
     OPCIONES_SEMANAS = [
         (32, '32 semanas'),
         (42, '42 semanas'),
@@ -21,7 +21,7 @@ class PlanPlazo(models.Model):
     tasa_interes = models.DecimalField(
         max_digits=5,
         decimal_places=2,
-        help_text="Porcentaje fijo total para este plazo (ej. 25.00 para 25%)",
+        help_text="Porcentaje fijo total para este plazo (ej. 25.00)",
         verbose_name="Tasa de interés fija (%)"
     )
     activo = models.BooleanField(default=True, verbose_name="Plan disponible")
@@ -36,9 +36,8 @@ class PlanPlazo(models.Model):
 
 
 class Cliente(models.Model):
-    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name='perfil_cliente')
+    usuario = models.OneToOneField(User, on_delete=models.CASCADE, related_name='cliente')
     telefono = models.CharField(max_length=15, verbose_name="Teléfono")
-    identificacion = models.CharField(max_length=18, blank=True, null=True, verbose_name="Clave de Elector (INE)")
     direccion = models.TextField(blank=True, null=True, verbose_name="Dirección completa")
     fecha_registro = models.DateTimeField(auto_now_add=True)
 
@@ -70,8 +69,8 @@ class Prestamo(models.Model):
         max_digits=10,
         decimal_places=2,
         validators=[
-            MinValueValidator(Decimal('2000.00'), message="El monto mínimo a solicitar es de $2,000.00."),
-            MaxValueValidator(Decimal('50000.00'), message="El monto máximo a solicitar es de $50,000.00."),
+            MinValueValidator(Decimal('2000.00'), message="El monto mínimo es de $2,000.00"),
+            MaxValueValidator(Decimal('50000.00'), message="El monto máximo es de $50,000.00"),
         ],
         verbose_name="Monto solicitado ($)"
     )
@@ -108,7 +107,7 @@ class Prestamo(models.Model):
     motivo_rechazo = models.TextField(
         blank=True,
         null=True,
-        help_text="Si rechazas la solicitud, escribe aquí la razón para que el cliente la vea en su portal.",
+        help_text="Si rechazas la solicitud, escribe aquí la razón para que el cliente pueda verla.",
         verbose_name="Motivo de rechazo (opcional)"
     )
     fecha_solicitud = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de solicitud")
@@ -132,7 +131,7 @@ class Prestamo(models.Model):
                 )
 
     def save(self, *args, **kwargs):
-        # Al crear el préstamo por primera vez, congela la tasa y calcula montos
+        # Al crear el préstamo por primera vez, congela la tasa y calcula amortización
         if not self.pk:
             self.semanas_pactadas = self.plan.semanas
             self.tasa_aplicada = self.plan.tasa_interes
@@ -159,8 +158,8 @@ class Pago(models.Model):
         decimal_places=2,
         verbose_name="Monto abonado ($)"
     )
-    numero_semana = models.PositiveIntegerField(verbose_name="Número de semana pagada")
-    fecha_pago = models.DateTimeField(auto_now_add=True, verbose_name="Fecha de registro")
+    numero_semana = models.PositiveIntegerField(verbose_name="Número de semana")
+    fecha_pago = models.DateTimeField(auto_now_add=True, verbose_name="Fecha y hora de pago")
     referencia = models.CharField(
         max_length=50,
         blank=True,
@@ -174,7 +173,7 @@ class Pago(models.Model):
 
     def clean(self):
         if self.prestamo_id and self.prestamo.estado != 'ACTIVO':
-            raise ValidationError("Solo se pueden registrar pagos en préstamos con estado ACTIVO.")
+            raise ValidationError("Solo se pueden registrar pagos en préstamos con estado Activo.")
         if self.prestamo_id and self.monto_abonado and self.monto_abonado > self.prestamo.saldo_pendiente:
             raise ValidationError(
                 f"El abono (${self.monto_abonado}) no puede superar el saldo pendiente (${self.prestamo.saldo_pendiente})."
@@ -183,7 +182,7 @@ class Pago(models.Model):
     def save(self, *args, **kwargs):
         es_nuevo = self.pk is None
         super().save(*args, **kwargs)
-        # Actualiza el saldo del préstamo automáticamente al registrar un nuevo pago
+        # Actualiza el saldo del préstamo automáticamente al registrar un abono nuevo
         if es_nuevo:
             self.prestamo.saldo_pendiente = max(
                 Decimal('0.00'),
@@ -194,4 +193,4 @@ class Pago(models.Model):
             self.prestamo.save()
 
     def __str__(self):
-        return f"Pago Sem. {self.numero_semana} (${self.monto_abonado}) - Préstamo #{self.prestamo.id}"
+        return f"Pago Sem. {self.numero_semana} (${self.monto_abonado}) - {self.prestamo}"

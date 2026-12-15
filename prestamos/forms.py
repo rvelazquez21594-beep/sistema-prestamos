@@ -1,5 +1,3 @@
-import re
-from datetime import date
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
@@ -55,17 +53,6 @@ class LoginCorreoForm(AuthenticationForm):
 
 
 class SolicitudPrestamoForm(forms.ModelForm):
-    identificacion = forms.CharField(
-        max_length=18,
-        min_length=18,
-        required=True,
-        label="Clave de Elector (INE)",
-        widget=forms.TextInput(attrs={
-            'class': 'form-control text-uppercase',
-            'maxlength': '18',
-            'placeholder': 'Ej. ABCD90010109H100 (18 caracteres)'
-        })
-    )
     direccion = forms.CharField(
         required=True,
         label="Dirección completa",
@@ -104,7 +91,6 @@ class SolicitudPrestamoForm(forms.ModelForm):
         self.fields['plan'].queryset = PlanPlazo.objects.filter(activo=True)
         self.fields['motivo'].required = True
         self.fields['archivo_ine'].required = True
-        # Evita mostrar el valor por defecto del modelo en el formulario nuevo
         if not self.instance.pk:
             self.initial.setdefault('motivo', '')
 
@@ -121,35 +107,3 @@ class SolicitudPrestamoForm(forms.ModelForm):
         if archivo.size > 5 * 1024 * 1024:
             raise forms.ValidationError("El archivo de tu INE no debe superar los 5 MB.")
         return archivo
-
-    def clean_identificacion(self):
-        clave = self.cleaned_data['identificacion'].upper().strip()
-
-        # Estructura oficial INE: 6 letras + 6 dígitos (AAMMDD) + 2 dígitos + H/M + 3 dígitos
-        patron = r'^[A-Z]{6}\d{6}\d{2}[HM]\d{3}$'
-        if not re.match(patron, clave):
-            raise forms.ValidationError(
-                "Ingresa una Clave de Elector válida de 18 caracteres (ej. ABCD90010109H100)."
-            )
-
-        # Extraer fecha de nacimiento (AAMMDD) de las posiciones 6 a 12
-        anio_2d = int(clave[6:8])
-        mes = int(clave[8:10])
-        dia = int(clave[10:12])
-
-        hoy = date.today()
-        siglo = 2000 if anio_2d <= (hoy.year % 100) else 1900
-        anios_completo = siglo + anio_2d
-
-        try:
-            fecha_nac = date(anios_completo, mes, dia)
-        except ValueError:
-            raise forms.ValidationError("La fecha de nacimiento incluida en la Clave de Elector no es válida.")
-
-        edad = hoy.year - fecha_nac.year - ((hoy.month, hoy.day) < (fecha_nac.month, fecha_nac.day))
-        if edad < 18:
-            raise forms.ValidationError(
-                f"Lo sentimos, debes ser mayor de 18 años para solicitar un préstamo (edad detectada: {edad} años)."
-            )
-
-        return clave
