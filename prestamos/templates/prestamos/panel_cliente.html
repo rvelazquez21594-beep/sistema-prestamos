@@ -6,11 +6,11 @@
     {% if prestamo_actual.estado == 'ACTIVO' %}
     <div class="alert alert-success shadow-sm" role="alert">
         <strong>¡Felicidades! Tu préstamo ha sido autorizado.</strong>
-        Tu cuota semanal es de <strong>${{ prestamo_actual.pago_semanal }}</strong> durante {{ prestamo_actual.semanas_pactadas }} semanas.
+        Tu cuota semanal es de <strong>${{ prestamo_actual.pago_semanal }}</strong>.
     </div>
     {% else %}
     <div class="alert alert-warning shadow-sm" role="alert">
-        <strong>Solicitud en revisión:</strong> Estamos validando tus datos. En cuanto sea autorizada verás aquí tu calendario activo.
+        <strong>Solicitud en revisión:</strong> Estamos validando tus datos y tu identificación oficial (INE).
     </div>
     {% endif %}
 
@@ -30,7 +30,7 @@
                 <span class="fs-5 fw-semibold">${{ prestamo_actual.monto_total }}</span>
             </div>
             <div class="col-md-3 mb-2">
-                <small class="text-muted d-block">Pago semanal ({{ prestamo_actual.semanas_pactadas }} sem)</small>
+                <small class="text-muted d-block">Pago semanal ({{ prestamo_actual.semanas_pactadas }} sem.)</small>
                 <span class="fs-5 fw-semibold text-primary">${{ prestamo_actual.pago_semanal }}</span>
             </div>
             <div class="col-md-3 mb-2">
@@ -39,14 +39,34 @@
             </div>
         </div>
 
+        <div class="bg-light rounded p-3 mb-3 border">
+            <div class="row">
+                <div class="col-md-8 mb-2 mb-md-0">
+                    <small class="text-muted d-block fw-semibold">Motivo del préstamo:</small>
+                    <span>{{ prestamo_actual.motivo }}</span>
+                </div>
+                <div class="col-md-4 text-md-end">
+                    <small class="text-muted d-block fw-semibold">Identificación oficial (INE):</small>
+                    {% if prestamo_actual.archivo_ine %}
+                        <a href="{{ prestamo_actual.archivo_ine.url }}" target="_blank" class="btn btn-sm btn-outline-primary mt-1">
+                            Ver documento adjunto
+                        </a>
+                    {% else %}
+                        <span class="text-muted small">Sin archivo adjunto</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
         <hr>
 
         <div class="mb-2 d-flex justify-content-between">
             <span class="fw-semibold">Progreso de liquidación</span>
-            <span class="text-muted">Pagado: <strong>${{ monto_pagado }}</strong> ({{ porcentaje_progreso }}%)</span>
+            <span class="text-muted">Pagado: <strong>${{ monto_pagado }}</strong> de ${{ prestamo_actual.monto_total }}</span>
         </div>
         <div class="progress" style="height: 22px;">
-            <div class="progress-bar bg-success progress-bar-striped" role="progressbar"
+            <div class="progress-bar bg-success progress-bar-striped progress-bar-animated"
+                 role="progressbar"
                  style="width: {{ porcentaje_progreso }}%;"
                  aria-valuenow="{{ porcentaje_progreso }}" aria-valuemin="0" aria-valuemax="100">
                 {{ porcentaje_progreso }}%
@@ -57,7 +77,7 @@
 
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-white fw-bold">
-        Historial de Abonos Semanales ({{ pagos_actuales|length }} de {{ prestamo_actual.semanas_pactadas }} semanas)
+        Historial de Abonos Realizados
     </div>
     <div class="card-body p-0">
         {% if pagos_actuales %}
@@ -77,7 +97,7 @@
                         <td><span class="badge bg-success">Semana #{{ pago.numero_semana }}</span></td>
                         <td>{{ pago.fecha_pago|date:"d/m/Y H:i" }}</td>
                         <td class="fw-bold text-success">${{ pago.monto_abonado }}</td>
-                        <td>{{ pago.referencia|default:"—" }}</td>
+                        <td>{{ pago.referencia|default:"-" }}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -86,7 +106,7 @@
         {% else %}
         <p class="text-muted text-center py-4 mb-0">
             {% if prestamo_actual.estado == 'PENDIENTE' %}
-                Tu solicitud está en revisión. Una vez aprobada, aquí aparecerán tus abonos semanales.
+                Tu solicitud está en revisión. Una vez aprobada, aquí aparecerán tus pagos semanales.
             {% else %}
                 Aún no se han registrado pagos para este préstamo.
             {% endif %}
@@ -97,12 +117,13 @@
 
 {% else %}
 <div class="card shadow-sm mb-4">
-    <div class="card-body">
+    <div class="card-body p-4">
         <h4 class="mb-3">Solicitar Nuevo Préstamo</h4>
-        <form method="post">
+        <p class="text-muted mb-4">Completa los datos de tu solicitud y adjunta tu identificación oficial (INE en JPG, PNG o PDF).</p>
+        <form method="post" enctype="multipart/form-data">
             {% csrf_token %}
             {{ form.as_p }}
-            <button type="submit" class="btn btn-primary">Enviar Solicitud</button>
+            <button type="submit" class="btn btn-primary btn-lg mt-2">Enviar Solicitud</button>
         </form>
     </div>
 </div>
@@ -110,27 +131,31 @@
 
 {% if historial %}
 <h4 class="mt-4">Historial de Préstamos Anteriores</h4>
-<table class="table table-bordered bg-white">
-    <thead>
-        <tr>
-            <th>#</th>
-            <th>Monto</th>
-            <th>Plazo</th>
-            <th>Total</th>
-            <th>Estado</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for p in historial %}
-        <tr>
-            <td>{{ p.id }}</td>
-            <td>${{ p.monto_solicitado }}</td>
-            <td>{{ p.semanas_pactadas }} semanas</td>
-            <td>${{ p.monto_total }}</td>
-            <td>{{ p.get_estado_display }}</td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
+<div class="table-responsive">
+    <table class="table table-bordered bg-white">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Monto</th>
+                <th>Plazo</th>
+                <th>Motivo</th>
+                <th>Total</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in historial %}
+            <tr>
+                <td>{{ p.id }}</td>
+                <td>${{ p.monto_solicitado }}</td>
+                <td>{{ p.semanas_pactadas }} semanas</td>
+                <td>{{ p.motivo|truncatechars:40 }}</td>
+                <td>${{ p.monto_total }}</td>
+                <td>{{ p.get_estado_display }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
 {% endif %}
 {% endblock %}

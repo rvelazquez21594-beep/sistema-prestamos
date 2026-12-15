@@ -1,7 +1,5 @@
-__pycache__/
-*.py[cod]
-*.sqlite3
-/media/
 .env
-.vscode/
-.idea/
+db.sqlite3
+media/
+__pycache__/
+*.pyc

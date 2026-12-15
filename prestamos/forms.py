@@ -46,7 +46,7 @@ class RegistroClienteForm(UserCreationForm):
 class LoginCorreoForm(AuthenticationForm):
     username = forms.EmailField(
         label="Correo electrónico",
-        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'ejemplo@correo.com'})
+        widget=forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'tu@correo.com'})
     )
     password = forms.CharField(
         label="Contraseña",
@@ -78,29 +78,58 @@ class SolicitudPrestamoForm(forms.ModelForm):
 
     class Meta:
         model = Prestamo
-        fields = ['plan', 'monto_solicitado']
+        fields = ['plan', 'monto_solicitado', 'motivo', 'archivo_ine']
         widgets = {
             'plan': forms.Select(attrs={'class': 'form-select'}),
             'monto_solicitado': forms.NumberInput(attrs={
                 'class': 'form-control',
-                'min': '500',
+                'min': '2000',
+                'max': '50000',
                 'step': '100',
                 'placeholder': 'Ej. 5000'
+            }),
+            'motivo': forms.Textarea(attrs={
+                'class': 'form-control',
+                'rows': 3,
+                'placeholder': 'Describe brevemente para qué utilizarás el préstamo (ej. remodelación, negocio, gastos médicos)...'
+            }),
+            'archivo_ine': forms.ClearableFileInput(attrs={
+                'class': 'form-control',
+                'accept': '.jpg,.jpeg,.png,.pdf'
             }),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['plan'].queryset = PlanPlazo.objects.filter(activo=True)
+        self.fields['motivo'].required = True
+        self.fields['archivo_ine'].required = True
+        # Evita mostrar el valor por defecto del modelo en el formulario nuevo
+        if not self.instance.pk:
+            self.initial.setdefault('motivo', '')
+
+    def clean_motivo(self):
+        motivo = self.cleaned_data.get('motivo', '').strip()
+        if len(motivo) < 10:
+            raise forms.ValidationError("Por favor describe el motivo del préstamo con al menos 10 caracteres.")
+        return motivo
+
+    def clean_archivo_ine(self):
+        archivo = self.cleaned_data.get('archivo_ine')
+        if not archivo:
+            raise forms.ValidationError("Debes adjuntar tu identificación oficial (INE) en imagen o PDF.")
+        if archivo.size > 5 * 1024 * 1024:
+            raise forms.ValidationError("El archivo de tu INE no debe superar los 5 MB.")
+        return archivo
 
     def clean_identificacion(self):
         clave = self.cleaned_data['identificacion'].upper().strip()
 
-        # Estructura oficial INE: 6 letras + 6 dígitos (AAMMDD) + 2 dígitos estado + H/M + 3 dígitos
+        # Estructura oficial INE: 6 letras + 6 dígitos (AAMMDD) + 2 dígitos + H/M + 3 dígitos
         patron = r'^[A-Z]{6}\d{6}\d{2}[HM]\d{3}$'
         if not re.match(patron, clave):
             raise forms.ValidationError(
-                "Ingresa una Clave de Elector válida de 18 caracteres (revisa el frente de tu INE)."
+                "Ingresa una Clave de Elector válida de 18 caracteres (ej. ABCD90010109H100)."
             )
 
         # Extraer fecha de nacimiento (AAMMDD) de las posiciones 6 a 12
@@ -110,10 +139,10 @@ class SolicitudPrestamoForm(forms.ModelForm):
 
         hoy = date.today()
         siglo = 2000 if anio_2d <= (hoy.year % 100) else 1900
-        anio_completo = siglo + anio_2d
+        anios_completo = siglo + anio_2d
 
         try:
-            fecha_nac = date(anio_completo, mes, dia)
+            fecha_nac = date(anios_completo, mes, dia)
         except ValueError:
             raise forms.ValidationError("La fecha de nacimiento incluida en la Clave de Elector no es válida.")
 

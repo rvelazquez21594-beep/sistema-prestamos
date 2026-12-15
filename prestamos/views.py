@@ -8,22 +8,30 @@ from .forms import RegistroClienteForm, SolicitudPrestamoForm
 
 def inicio(request):
     planes = PlanPlazo.objects.filter(activo=True)
-    if request.user.is_authenticated and hasattr(request.user, 'perfil_cliente'):
-        return redirect('panel_cliente')
     return render(request, 'prestamos/inicio.html', {'planes': planes})
 
 
 def registro(request):
+    monto_sim = request.GET.get('monto') or request.POST.get('monto_sim', '')
+    plan_sim = request.GET.get('plan') or request.POST.get('plan_sim', '')
+
     if request.method == 'POST':
         form = RegistroClienteForm(request.POST)
         if form.is_valid():
             usuario = form.save()
             login(request, usuario)
             messages.success(request, "¡Cuenta creada con éxito! Bienvenido a CrediWeb.")
+            if monto_sim and plan_sim:
+                return redirect(f"/mi-cuenta/?monto={monto_sim}&plan={plan_sim}")
             return redirect('panel_cliente')
     else:
         form = RegistroClienteForm()
-    return render(request, 'prestamos/registro.html', {'form': form})
+
+    return render(request, 'prestamos/registro.html', {
+        'form': form,
+        'monto_sim': monto_sim,
+        'plan_sim': plan_sim,
+    })
 
 
 @login_required
@@ -47,7 +55,7 @@ def panel_cliente(request):
     porcentaje_progreso = 0
 
     if prestamo_actual:
-        pagos_actuales = Pago.objects.filter(prestamo=prestamo_actual).order_by('numero_semana')
+        pagos_actuales = Pago.objects.filter(prestamo=prestamo_actual)
         monto_pagado = prestamo_actual.monto_total - prestamo_actual.saldo_pendiente
         if prestamo_actual.monto_total > 0:
             porcentaje_progreso = int((monto_pagado / prestamo_actual.monto_total) * 100)
@@ -57,7 +65,7 @@ def panel_cliente(request):
             messages.error(request, "Ya tienes un préstamo activo o pendiente de aprobación.")
             return redirect('panel_cliente')
 
-        form = SolicitudPrestamoForm(request.POST)
+        form = SolicitudPrestamoForm(request.POST, request.FILES)
         if form.is_valid():
             cliente.identificacion = form.cleaned_data['identificacion']
             cliente.direccion = form.cleaned_data['direccion']
@@ -66,13 +74,21 @@ def panel_cliente(request):
             prestamo = form.save(commit=False)
             prestamo.cliente = cliente
             prestamo.save()
-            messages.success(request, "Solicitud enviada correctamente. En espera de aprobación.")
+            messages.success(request, "¡Solicitud enviada correctamente! Quedó registrada en estado Pendiente.")
             return redirect('panel_cliente')
     else:
-        form = SolicitudPrestamoForm(initial={
+        datos_iniciales = {
             'identificacion': cliente.identificacion,
             'direccion': cliente.direccion,
-        })
+        }
+        monto_get = request.GET.get('monto')
+        plan_get = request.GET.get('plan')
+        if monto_get:
+            datos_iniciales['monto_solicitado'] = monto_get
+        if plan_get:
+            datos_iniciales['plan'] = plan_get
+
+        form = SolicitudPrestamoForm(initial=datos_iniciales)
 
     return render(request, 'prestamos/panel_cliente.html', {
         'cliente': cliente,

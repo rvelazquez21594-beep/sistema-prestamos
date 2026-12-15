@@ -2,7 +2,7 @@ from decimal import Decimal
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MinValueValidator, MaxValueValidator, FileExtensionValidator
 
 
 class PlanPlazo(models.Model):
@@ -74,6 +74,22 @@ class Prestamo(models.Model):
             MaxValueValidator(Decimal('50000.00'), message="El monto máximo a solicitar es de $50,000.00."),
         ],
         verbose_name="Monto solicitado ($)"
+    )
+    motivo = models.TextField(
+        default="Gastos personales",
+        verbose_name="Motivo del préstamo"
+    )
+    archivo_ine = models.FileField(
+        upload_to='ine_solicitudes/',
+        blank=True,
+        null=True,
+        validators=[
+            FileExtensionValidator(
+                allowed_extensions=['jpg', 'jpeg', 'png', 'pdf'],
+                message="Formato no válido. Sube tu INE en JPG, PNG o PDF."
+            )
+        ],
+        verbose_name="Identificación oficial (INE)"
     )
 
     # Campos calculados y congelados al crear el préstamo
