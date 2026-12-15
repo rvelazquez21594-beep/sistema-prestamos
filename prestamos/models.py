@@ -2,6 +2,7 @@ from decimal import Decimal
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class PlanPlazo(models.Model):
@@ -68,6 +69,10 @@ class Prestamo(models.Model):
     monto_solicitado = models.DecimalField(
         max_digits=10,
         decimal_places=2,
+        validators=[
+            MinValueValidator(Decimal('2000.00'), message="El monto mínimo a solicitar es de $2,000.00."),
+            MaxValueValidator(Decimal('50000.00'), message="El monto máximo a solicitar es de $50,000.00."),
+        ],
         verbose_name="Monto solicitado ($)"
     )
 
@@ -168,4 +173,3 @@ class Pago(models.Model):
 
     def __str__(self):
         return f"Pago Sem. {self.numero_semana} (${self.monto_abonado}) - Préstamo #{self.prestamo.id}"
-# Create your models here.

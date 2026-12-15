@@ -4,20 +4,34 @@
     <h1 class="display-5 fw-bold text-primary">Bienvenido a CrediWeb</h1>
     <p class="lead text-muted">Solicita tu préstamo personal con pagos semanales fijos y aprobación rápida.</p>
     <div class="d-flex justify-content-center gap-2 mt-3">
-        <a href="{% url 'registro' %}" class="btn btn-primary btn-lg">Crear cuenta</a>
-        <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg">Ya tengo cuenta</a>
+        {% if user.is_authenticated %}
+            <a href="{% url 'panel_cliente' %}" class="btn btn-primary btn-lg">Ir a mi panel</a>
+        {% else %}
+            <a href="{% url 'registro' %}" class="btn btn-primary btn-lg">Crear cuenta</a>
+            <a href="{% url 'login' %}" class="btn btn-outline-primary btn-lg">Ya tengo cuenta</a>
+        {% endif %}
     </div>
 </div>
 
-<h3 class="mt-4 mb-3 text-center">Planes Disponibles</h3>
-<div class="row g-4">
+<h3 class="mt-4 mb-2 text-center">Planes Disponibles</h3>
+<p class="text-center text-muted mb-4">Haz clic en un plazo para simular tus pagos semanales</p>
+
+<div class="row g-4" id="lista-planes">
     {% for plan in planes %}
     <div class="col-md-4">
-        <div class="card h-100 shadow-sm border-0 text-center">
+        <div class="card h-100 shadow-sm text-center plan-card {% if forloop.first %}border-primary border-2{% else %}border-0{% endif %}"
+             style="cursor: pointer; transition: transform 0.15s;"
+             data-id="{{ plan.id }}"
+             data-semanas="{{ plan.semanas }}"
+             data-tasa="{{ plan.tasa_interes }}"
+             onclick="seleccionarPlan(this)">
             <div class="card-body">
                 <h4 class="card-title text-primary">{{ plan.semanas }} Semanas</h4>
                 <p class="display-6 fw-bold my-3">{{ plan.tasa_interes }}%</p>
-                <p class="text-muted">Tasa de interés fija total sobre el plazo seleccionado.</p>
+                <p class="text-muted mb-2">Tasa de interés fija total sobre el plazo seleccionado.</p>
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                    Seleccionar este plazo
+                </span>
             </div>
         </div>
     </div>
@@ -25,4 +39,163 @@
     <p class="text-center text-muted">Aún no hay planes configurados.</p>
     {% endfor %}
 </div>
+
+{% if planes %}
+<!-- Simulador Interactivo de Préstamos (HU-02) -->
+<div class="card shadow-sm border-0 mt-5 mb-4" id="simulador-card">
+    <div class="card-body p-4 p-md-5">
+        <h3 class="text-center fw-bold text-primary mb-4">Simulador de Préstamos</h3>
+        <div class="row align-items-center g-4">
+            <!-- Controles de entrada -->
+            <div class="col-md-6">
+                <label for="input-monto" class="form-label fw-semibold">
+                    ¿Cuánto dinero necesitas? ($ MXN)
+                </label>
+                <div class="input-group input-group-lg mb-2">
+                    <span class="input-group-text">$</span>
+                    <input type="number" id="input-monto" class="form-control fw-bold"
+                           value="5000" min="2000" max="50000" step="100"
+                           oninput="sincronizarMonto(this.value)"
+                           onblur="validarLimitesMonto()">
+                </div>
+                <input type="range" id="range-monto" class="form-range mb-1"
+                       value="5000" min="2000" max="50000" step="500"
+                       oninput="sincronizarMonto(this.value)">
+                <div class="d-flex justify-content-between text-muted small mb-3">
+                    <span>Mínimo: $2,000</span>
+                    <span>Máximo: $50,000</span>
+                </div>
+
+                <label for="select-plan" class="form-label fw-semibold">Plazo seleccionado</label>
+                <select id="select-plan" class="form-select form-select-lg" onchange="cambiarDesdeSelect()">
+                    {% for plan in planes %}
+                    <option value="{{ plan.id }}" data-semanas="{{ plan.semanas }}" data-tasa="{{ plan.tasa_interes }}">
+                        {{ plan.semanas }} semanas ({{ plan.tasa_interes }}% de interés fijo)
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Resultados en tiempo real -->
+            <div class="col-md-6">
+                <div class="bg-light rounded-3 p-4 border">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Monto solicitado:</span>
+                        <span class="fw-semibold" id="res-monto">$5,000.00</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="text-muted">Tasa de interés aplicada:</span>
+                        <span class="fw-semibold" id="res-tasa">25.00%</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">Total a pagar (<span id="res-semanas">32</span> semanas):</span>
+                        <span class="fw-bold" id="res-total">$6,250.00</span>
+                    </div>
+                    <hr>
+                    <div class="text-center my-3">
+                        <span class="text-uppercase text-muted small d-block">Tu pago semanal fijo sería de</span>
+                        <span class="display-6 fw-bold text-primary" id="res-cuota">$195.31</span>
+                    </div>
+                    <div class="d-grid mt-3">
+                        {% if user.is_authenticated %}
+                            <a id="btn-solicitar" href="{% url 'panel_cliente' %}" class="btn btn-primary btn-lg">
+                                Solicitar este préstamo
+                            </a>
+                        {% else %}
+                            <a id="btn-solicitar" href="{% url 'registro' %}" class="btn btn-primary btn-lg">
+                                Solicitar este préstamo
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const urlBaseSolicitud = "{% if user.is_authenticated %}{% url 'panel_cliente' %}{% else %}{% url 'registro' %}{% endif %}";
+
+    function formatoMoneda(valor) {
+        return '$' + Number(valor).toLocaleString('es-MX', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function sincronizarMonto(valor) {
+        const num = parseFloat(valor);
+        document.getElementById('input-monto').value = valor;
+        if (!isNaN(num)) {
+            const acotado = Math.min(50000, Math.max(2000, num));
+            document.getElementById('range-monto').value = acotado;
+        }
+        calcularSimulacion();
+    }
+
+    function validarLimitesMonto() {
+        const input = document.getElementById('input-monto');
+        let num = parseFloat(input.value) || 2000;
+        if (num < 2000) num = 2000;
+        if (num > 50000) num = 50000;
+        input.value = num;
+        document.getElementById('range-monto').value = num;
+        calcularSimulacion();
+    }
+
+    function seleccionarPlan(tarjeta) {
+        document.querySelectorAll('.plan-card').forEach(c => {
+            c.classList.remove('border-primary', 'border-2');
+            c.classList.add('border-0');
+        });
+        tarjeta.classList.remove('border-0');
+        tarjeta.classList.add('border-primary', 'border-2');
+
+        const planId = tarjeta.dataset.id;
+        document.getElementById('select-plan').value = planId;
+        calcularSimulacion();
+        document.getElementById('simulador-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function cambiarDesdeSelect() {
+        const select = document.getElementById('select-plan');
+        const planId = select.value;
+        document.querySelectorAll('.plan-card').forEach(c => {
+            if (c.dataset.id === planId) {
+                c.classList.remove('border-0');
+                c.classList.add('border-primary', 'border-2');
+            } else {
+                c.classList.remove('border-primary', 'border-2');
+                c.classList.add('border-0');
+            }
+        });
+        calcularSimulacion();
+    }
+
+    function calcularSimulacion() {
+        const montoRaw = parseFloat(document.getElementById('input-monto').value) || 2000;
+        const monto = Math.min(50000, Math.max(2000, montoRaw));
+        const select = document.getElementById('select-plan');
+        const opcion = select.options[select.selectedIndex];
+
+        const semanas = parseInt(opcion.dataset.semanas, 10);
+        const tasa = parseFloat(opcion.dataset.tasa.replace(',', '.'));
+
+        const interes = monto * (tasa / 100);
+        const total = Math.round((monto + interes) * 100) / 100;
+        const cuotaSemanal = Math.round((total / semanas) * 100) / 100;
+
+        document.getElementById('res-monto').textContent = formatoMoneda(monto);
+        document.getElementById('res-tasa').textContent = tasa.toFixed(2) + '%';
+        document.getElementById('res-semanas').textContent = semanas;
+        document.getElementById('res-total').textContent = formatoMoneda(total);
+        document.getElementById('res-cuota').textContent = formatoMoneda(cuotaSemanal);
+
+        const btn = document.getElementById('btn-solicitar');
+        btn.href = `${urlBaseSolicitud}?monto=${monto}&plan=${select.value}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', calcularSimulacion);
+</script>
+{% endif %}
 {% endblock %}
