@@ -8,7 +8,7 @@ Plataforma web desarrollada en Django y Docker para simular créditos, gestionar
 
 1. **Clonar el repositorio:**
    ```bash
-   git clone [https://github.com/rvelazquez21594-beep/sistema-prestamos.git](https://github.com/rvelazquez21594-beep/sistema-prestamos.git)
+   git clone https://github.com/rvelazquez21594-beep/sistema-prestamos.git
    cd sistema-prestamos
 
     Construir y levantar los contenedores con Docker: 
