@@ -31,11 +31,11 @@ En la sección PRESTAMOS, haz clic en Planes de Plazo -> Añadir plan de plazo.
 
 Configura los planes deseados (por ejemplo):
 
-Plan 1: 12 semanas — Tasa de interés: 15.00%
+Plan 1: 32 semanas — Tasa de interés: 25.00%
 
-Plan 2: 24 semanas — Tasa de interés: 25.00%
+Plan 2: 42 semanas — Tasa de interés: 32.00%
 
-Plan 3: 42 semanas — Tasa de interés: 32.00%
+Plan 3: 52 semanas — Tasa de interés: 42.00%
 
 Guarda los cambios. A partir de este momento aparecerán disponibles en el simulador y en el formulario de solicitud.
 
